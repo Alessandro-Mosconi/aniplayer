@@ -11,18 +11,48 @@ export class CatalogService {
  readonly domain=signal(UNITY_ORIGIN);
  readonly online=signal(false);
  readonly connectionError=signal('');
+ readonly domainNotice=signal('');
  readonly genres=signal<{id:number;name:string}[]>([]);
  readonly oldestYear=signal(1900);
- private csrf='';private queue=new Map<string,Promise<any>>();private cache=new Map<string,Cached<any>>();
+ private csrf='';private modernDomain=UNITY_ORIGIN;private queue=new Map<string,Promise<any>>();private cache=new Map<string,Cached<any>>();
  private subScans=new Map<string,{at:number;records:Anime[];offset:number;total:number;done:boolean;pending:Promise<void>}>();
- constructor(private store:StorageService){const d=store.read('domain',UNITY_ORIGIN);try{const value=this.normalizeDomain(d);this.domain.set(value);if(value!==d&&/^https:\/\/(?:www\.)?animeunity\.(?:co|cx)\/?$/i.test(d))this.store.write('domain',value);}catch{}}
- private normalizeDomain(value:string){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash||u.pathname!=='/'||!u.hostname.includes('.'))throw Error('Inserisci il dominio HTTPS senza percorso o parametri.');if(['www.animeunity.co','animeunity.co','www.animeunity.cx'].includes(u.hostname))return UNITY_ORIGIN;return u.origin;}
- private modern(){return this.domain()===UNITY_ORIGIN;}
+ constructor(private store:StorageService){const d=store.read('domain',UNITY_ORIGIN);try{const value=this.normalizeDomain(d);this.domain.set(value);if(value===UNITY_ORIGIN||store.read('unityApiOrigin','')===value)this.modernDomain=value;if(value!==d&&/^https:\/\/(?:www\.)?animeunity\.(?:co|cx)\/?$/i.test(d))this.store.write('domain',value);}catch{}}
+ private normalizeDomain(value:string){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||u.search||u.hash||u.pathname!=='/'||!u.hostname.includes('.'))throw Error('Inserisci il dominio HTTPS senza percorso o parametri.');if(['www.animeunity.co','animeunity.co'].includes(u.hostname))return UNITY_ORIGIN;return u.origin;}
+ private modern(){return this.domain()===this.modernDomain;}
  supportsAudioFiltering(){return this.modern();}
- async setDomain(value:string){const old=this.domain(),oldToken=this.csrf;this.domain.set(this.normalizeDomain(value));this.csrf='';this.cache.clear();this.subScans.clear();try{await this.catalog({},0,true);if(!this.store.write('domain',this.domain()))throw Error('Impossibile salvare il dominio.');}catch(e){this.domain.set(old);this.csrf=oldToken;this.cache.clear();this.subScans.clear();throw e;}}
- private async request(path:string,method:'GET'|'POST'='GET',payload?:unknown){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-  try{const response=await fetch(this.domain()+path,{method,headers:method==='POST'?{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':this.csrf,'X-Requested-With':'XMLHttpRequest'}:{Accept:path.startsWith('/api/')?'application/json':'text/html'},body:method==='POST'?JSON.stringify(payload):undefined,credentials:this.modern()?'omit':'include',mode:'cors',cache:'no-store',signal:controller.signal});
-   if(new URL(response.url||this.domain()+path).origin!==this.domain())throw Error('Redirect verso un dominio diverso: verifica l’indirizzo.');
+ private async probeModern(origin:string,signal:AbortSignal){
+  const response=await fetch(origin+'/api/archive?per_page=30&page=1',{headers:{Accept:'application/json'},credentials:'omit',mode:'cors',cache:'no-store',signal});
+  const destination=this.normalizeDomain(new URL(response.url||origin).origin);
+  if(response.headers.get('cf-mitigated')==='challenge')throw Error('Il provider richiede una verifica browser.');
+  if(!response.ok)throw Error('AnimeUnity API ha risposto HTTP '+response.status+'. La pagina web può essere disponibile anche se l’API non lo è.');
+  const data=json(await response.text(),null);
+  if(!Array.isArray(data?.data)||!Number.isFinite(Number(data.total)))throw Error('API AnimeUnity non riconosciuta sul dominio indicato.');
+  return destination;
+ }
+ private saveModernDomain(origin:string){
+  const previous=this.store.read('unityApiOrigin','');
+  if(!this.store.write('unityApiOrigin',origin))throw Error('Impossibile salvare il tipo di API AnimeUnity.');
+  if(!this.store.write('domain',origin)){this.store.write('unityApiOrigin',previous);throw Error('Impossibile salvare il dominio AnimeUnity.');}
+  const old=this.domain();this.modernDomain=origin;this.domain.set(origin);this.csrf='';this.cache.clear();this.subScans.clear();
+  if(old!==origin)this.domainNotice.set('AnimeUnity: indirizzo aggiornato e salvato a '+origin+'.');
+ }
+ async setDomain(value:string){
+  const origin=this.normalizeDomain(value),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{const destination=await this.probeModern(origin,controller.signal);this.saveModernDomain(destination);this.online.set(true);this.connectionError.set('');this.genres.set(UNITY_GENRES);this.oldestYear.set(1960);}
+  finally{clearTimeout(timer);}
+ }
+ private async request(path:string,method:'GET'|'POST'='GET',payload?:unknown,redirects=0){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  const requestedOrigin=this.domain(),wasModern=this.modern();
+  try{const response=await fetch(requestedOrigin+path,{method,headers:method==='POST'?{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':this.csrf,'X-Requested-With':'XMLHttpRequest'}:{Accept:path.startsWith('/api/')?'application/json':'text/html'},body:method==='POST'?JSON.stringify(payload):undefined,credentials:wasModern?'omit':'include',mode:'cors',cache:'no-store',signal:controller.signal});
+   const destination=new URL(response.url||requestedOrigin+path).origin;
+   if(destination!==requestedOrigin){
+    if(redirects>=2)throw Error('Troppi reindirizzamenti AnimeUnity.');
+    if(!wasModern)throw Error('Redirect AnimeUnity: verifica e salva il nuovo indirizzo nelle impostazioni.');
+    const verified=await this.probeModern(this.normalizeDomain(destination),controller.signal);
+    if(this.domain()!==requestedOrigin&&this.domain()!==verified)throw Error('Indirizzo AnimeUnity modificato durante la verifica.');
+    if(this.domain()!==verified)this.saveModernDomain(verified);
+    return await this.request(path,method,payload,redirects+1);
+   }
    if(response.headers.get('cf-mitigated')==='challenge')throw Error('Il provider richiede una verifica browser.');
    if(!response.ok){const e:any=new Error('AnimeUnity ha risposto HTTP '+response.status);e.status=response.status;throw e;}
    const body=await response.text();this.online.set(true);this.connectionError.set('');return body;

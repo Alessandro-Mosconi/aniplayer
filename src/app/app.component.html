@@ -16,6 +16,7 @@
  <div class="workspace" [attr.inert]="layout.mobile()&&layout.menuOpen()?'':null">
   <header class="topbar"><div class="provider-status" role="status"><span [class.connected]="catalog.online()">{{catalog.online()?'AnimeUnity · connesso':'AnimeUnity · verifica connessione'}}</span><span [class.connected]="animeworld.online()" [class.disconnected]="animeworld.connectionStatus()==='offline'" [attr.title]="animeworld.connectionError() || null">AnimeWorld · {{animeworld.connectionStatus()==='online'?'connesso':animeworld.connectionStatus()==='checking'?'verifica in corso':animeworld.connectionStatus()==='offline'?'non raggiungibile':'da verificare'}}</span></div></header>
   <main id="view" [attr.aria-busy]="loading()">
+   @if(catalog.domainNotice()){<section class="error-panel" role="status"><span>{{catalog.domainNotice()}}</span><button (click)="catalog.domainNotice.set('')">Chiudi</button></section>}
    @if(nav.route().name==='detail'||nav.route().name==='related'||nav.route().name==='mal'){<button class="touch-back" (click)="vm.back()">← Indietro</button>}
    @if(error()) {<section class="error-panel" role="status"><span>{{error()}}</span><button (click)="error.set('')">Chiudi</button></section>}
    @if(loading() && nav.route().name!=='catalog') {<app-loading-skeleton [variant]="nav.route().name==='home'?'home':nav.route().name==='detail'?'detail':'grid'" message="Caricamento…" />}@else{

@@ -25,11 +25,11 @@ export class DiagnosticsPage extends PageBase {
  async test(key:ServiceKey){
   if(this.busy())return;this.busy.set(key);this.results.update(r=>{const next={...r};delete next[key];return next;});
   try{
-   if(key==='unity')await this.catalog.session();
+   if(key==='unity'){await this.catalog.session();this.domainField.set(this.catalog.domain());this.setDraft('unity',this.catalog.domain());}
    else if(key==='world'){if(!await this.animeworld.checkConnection())throw Error(this.animeworld.connectionError()||'Servizio non raggiungibile.');}
    else if(key==='mal')await this.testMal();
    else await this.endpoints.probe(key as PublicService,this.draft()[key as PublicService]);
-   this.result(key,true,key==='unity'||key==='world'?'Connessione attuale verificata.':'Servizio raggiungibile.');
+   this.result(key,true,key==='unity'?'Connessione verificata: '+this.catalog.domain():key==='world'?'Connessione attuale verificata.':'Servizio raggiungibile.');
   }catch(error){this.result(key,false,cleanError(error));}
   finally{this.busy.set(null);}
  }
@@ -40,7 +40,7 @@ export class DiagnosticsPage extends PageBase {
    if(key==='unity'){await this.catalog.setDomain(value);this.domainField.set(this.catalog.domain());this.setDraft(key,this.catalog.domain());}
    else if(key==='world'){await this.animeworld.setDomain(value);this.setDraft(key,this.animeworld.domain());}
    else {await this.endpoints.save(key,value);this.setDraft(key,this.endpoints.origin(key));}
-   this.result(key,true,'Indirizzo verificato e salvato.');
+   this.result(key,true,key==='unity'?'Indirizzo verificato e salvato: '+this.catalog.domain():'Indirizzo verificato e salvato.');
   }catch(error){this.result(key,false,cleanError(error));}
   finally{this.busy.set(null);}
  }

@@ -6,6 +6,7 @@ import {createDevProxy,devTargets,localProxyUrl} from '../tools/dev-proxy.conf.m
 
 test('Development proxy uses fixed origins, verifies TLS and namespaces cookies',()=>{
  assert.equal(localProxyUrl('https://animeunity.cx/archivio?page=2'),'/__aniplayer_dev/animeunity/archivio?page=2');
+ assert.equal(localProxyUrl('https://animeunity.cv/api/archive?page=1'),'/__aniplayer_dev/animeunitynew/api/archive?page=1');
  assert.equal(localProxyUrl('https://unrelated.example/api'),null);assert.equal(localProxyUrl('http://animeunity.cx/'),null);
  const proxy=createDevProxy();assert.equal(Object.keys(proxy).length,Object.keys(devTargets).length);
  const config=proxy['^/__aniplayer_dev/animeunity(?:/|$)'];assert.equal(config.secure,true);assert.equal(config.changeOrigin,true);assert.equal(config.cookieDomainRewrite,'');assert.equal(config.cookiePathRewrite,'/__aniplayer_dev/animeunity/');assert.equal(config.rewrite('/__aniplayer_dev/animeunity/archivio/get-animes'),'/archivio/get-animes');

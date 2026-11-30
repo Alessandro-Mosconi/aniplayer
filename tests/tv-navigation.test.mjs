@@ -204,6 +204,26 @@ test('AnimeUnity new episode updates and detail use API when HTML cannot be read
  const recent=await service.recentPage(2);assert.equal(recent.lastPage,2);assert.equal(recent.records.length,1);assert.equal(recent.records[0].id,'12-dub');assert.equal(recent.records[0].lastEpisode,'2');assert.equal(recent.records[0].lastEpisodeDate,undefined);
  const details=await service.detail(recent.records[0]);assert.equal(details.anime.unityId,12);assert.equal(details.episodes[0].public,1);assert.equal(details.episodes[1].public,0);
 });
+test('AnimeUnity verifies and saves a redirected modern domain and keeps using its API',async()=>{
+ const memory=new Map(),calls=[];const store={read:(key,fallback)=>memory.get(key)??fallback,write:(key,value)=>{memory.set(key,value);return true;}};
+ const response=(url,data,status=200)=>({ok:status===200,status,url,headers:{get:()=>null},text:async()=>JSON.stringify(data)});
+ const {CatalogService}=load('src/app/core/catalog.service.ts',{AbortController,fetch:async url=>{calls.push(url);return response(url.replace('animeunity.cx','animeunity.cv'),{data:[],total:0});}});
+ const service=new CatalogService(store);await service.session();
+ assert.equal(service.domain(),'https://animeunity.cv');assert.equal(memory.get('domain'),'https://animeunity.cv');assert.match(service.domainNotice(),/animeunity\.cv/);
+ assert.equal(service.supportsAudioFiltering(),true);assert.ok(calls.some(url=>url.startsWith('https://animeunity.cv/api/archive')));
+ const reloaded=new CatalogService(store);assert.equal(reloaded.domain(),'https://animeunity.cv');assert.equal(reloaded.supportsAudioFiltering(),true);
+});
+test('AnimeUnity validates a manually entered modern API and does not save invalid redirects',async()=>{
+ const memory=new Map(),store={read:(key,fallback)=>memory.get(key)??fallback,write:(key,value)=>{memory.set(key,value);return true;}};let valid=true;
+ const {CatalogService}=load('src/app/core/catalog.service.ts',{AbortController,fetch:async url=>({ok:valid,status:valid?200:404,url,headers:{get:()=>null},text:async()=>JSON.stringify({data:[],total:0})})});
+ const service=new CatalogService(store);await service.setDomain('https://animeunity.cv');assert.equal(service.domain(),'https://animeunity.cv');assert.equal(service.supportsAudioFiltering(),true);
+ valid=false;await assert.rejects(service.setDomain('https://bad.example'),/HTTP 404/);assert.equal(service.domain(),'https://animeunity.cv');assert.equal(memory.get('domain'),'https://animeunity.cv');
+});
+test('AnimeUnity rejects an incompatible redirect without replacing the saved domain',async()=>{
+ const memory=new Map(),store={read:(key,fallback)=>memory.get(key)??fallback,write:(key,value)=>{memory.set(key,value);return true;}};
+ const {CatalogService}=load('src/app/core/catalog.service.ts',{AbortController,fetch:async url=>({ok:true,status:200,url:url.replace('animeunity.cx','bad.example'),headers:{get:()=>null},text:async()=>'<html>unrelated site</html>'})});
+ const service=new CatalogService(store);await assert.rejects(service.session(),/API AnimeUnity non riconosciuta/);assert.equal(service.domain(),'https://animeunity.cx');assert.equal(memory.has('domain'),false);
+});
 test('Saved AnimeUnity entries resolve the new series safely without changing the profile ID',async()=>{
  const {CatalogService}=load('src/app/core/catalog.service.ts');const service=new CatalogService({read:(_key,fallback)=>fallback});
  service.catalog=async()=>({records:[{id:12,unityId:12,slug:'new-one-piece',title:'One Piece',dub:0,unityLanguages:['ita','jpn']}],tot:1});
