@@ -24,6 +24,33 @@ function load(path,globals={},dependencies={}){
  const js=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true,useDefineForClassFields:false}}).outputText;
  vm.runInNewContext(js,context);return exports;
 }
+function prefetchFixture(){
+ const signal=value=>Object.assign(()=>value,{set:next=>value=next,update:fn=>value=fn(value)});
+ const favorites=signal({a:{id:'a',title:'A',dub:0,awSlug:'a',provider:'animeworld'}}),history=signal({b:{anime:{id:'b',title:'B',dub:0,awSlug:'b',provider:'animeworld'},episode:{id:'b1',number:'1'},completed:false}});
+ const store={favorites,history,hiddenFromContinue:signal({}),settings:signal({}),read:(_key,fallback)=>fallback,write:()=>true,isSeen:(_anime,ep)=>!!ep.seen};
+ const playback={state:signal({opened:true}),isPlayingEpisode:(_anime,ep)=>ep.id==='b2'};
+ const detector={supported:()=>true,entry:()=>null,key:(anime,ep)=>anime.id+'|'+ep.number};
+ const dependencies={},instances=new Map();
+ for(const [path,name,instance] of [['./storage.service','StorageService',store],['./animeworld.service','AnimeWorldService',{}],['./playback.service','PlaybackService',playback],['./intro-detector.service','IntroDetectorService',detector],['./intro.service','IntroService',{badgeCooldown:0,corrections:()=>({}),context:()=>({key:'x'})}],['./ending-detector.service','EndingDetectorService',{}]]){const token=class{};dependencies[path]={[name]:token};instances.set(token,instance);}
+ dependencies['@angular/core']={Injectable:()=>target=>target,signal,effect:()=>{},inject:token=>instances.get(token)};
+ const {IntroPrefetchService}=load('src/app/core/intro-prefetch.service.ts',{document:{hidden:false,addEventListener(){}},window:{addEventListener(){}},DOMException,AbortController,setTimeout:()=>0,clearTimeout(){}},dependencies);
+ return {service:new IntroPrefetchService(),store,playback};
+}
+test('Prefetch prioritizes unwatched favorites and continue-watching while a video is open',async()=>{
+ const {service,store}=prefetchFixture();assert.deepEqual(Object.keys(service.targets()).sort(),['a','b']);assert.equal(service.runnable(),true);
+ const future=Date.now()+60000;
+ service.state.series={a:{anime:store.favorites().a,episodes:[{id:'a1',number:'1',seen:true}],jobs:{},nextCheck:future},b:{anime:store.history().b.anime,episodes:[{id:'b1',number:'1',seen:true},{id:'b2',number:'2'},{id:'b3',number:'3'}],jobs:{},nextCheck:future}};
+ const prepared=[];service.prepare=async(id,_series,ep)=>{prepared.push([id,ep.number]);};await service.run();assert.deepEqual(prepared,[['b','3']]);
+ service.state.series.b.episodes[2].seen=true;await service.run();assert.equal(prepared.length,1);
+ store.hiddenFromContinue.set({b:true});assert.deepEqual(Object.keys(service.targets()),['a']);
+});
+test('Prefetch warms AniSkip without an audio decoder or downloading video',async()=>{
+ const {service,store}=prefetchFixture(),anime=store.favorites().a,episode={id:'a2',number:'2'};
+ service.state.series.a={anime,episodes:[episode],jobs:{},nextCheck:Date.now()+60000};service.detector.supported=()=>false;
+ service.aniskip.context=()=>({mal:12,number:2,duration:0,key:'a'});let warmed=0;service.aniskip.fetchTimes=async()=>{warmed++;};service.api.source=()=>{throw Error('Video should not be downloaded');};
+ await service.prepare('a',service.state.series.a,episode,new AbortController().signal);
+ assert.equal(warmed,1);assert.equal(service.state.series.a.jobs['2'].state,'ready');assert.ok(service.state.series.a.jobs['2'].skipsCheckedAt);
+});
 function remoteFixture(){
  const document={activeElement:null,addEventListener(){},getElementById:()=>({contains:()=>true}),querySelector:()=>null};
  class Element{

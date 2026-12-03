@@ -155,6 +155,11 @@ export class PlaybackService {
   if(playing&&duration>180&&position>=duration-420&&!this.ending()&&!this.endingAudioTried)void this.analyzeEnding();
  }
  get playbackProgress(){return this.state().duration?100*this.state().position/this.state().duration:0;}
+ isPlayingEpisode(anime:Anime,episode:Episode){
+  if(!this.state().opened||!this.detail||!this.episode)return false;
+  const active=this.detail.anime,same=!!anime.awSlug&&anime.awSlug===active.awSlug||String(anime.id)===String(active.id)||Number(anime.mal_id)>0&&Number(anime.mal_id)===Number(active.mal_id);
+  return same&&Number(!!anime.dub)===Number(!!active.dub)&&String(episode.malNumber??episode.number)===String(this.episode.malNumber??this.episode.number);
+ }
  private get currentNextEpisode(){if(!this.detail||!this.episode)return null;const number=Number(this.episode.number)+1;return this.detail.episodes.find(episode=>Number(episode.number)===number&&episode.public!==0)||null;}
  get nextEpisode(){return this.currentNextEpisode||this.nextSeason()?.episode||null;}
  get isNextSeason(){return !this.currentNextEpisode&&!!this.nextSeason();}

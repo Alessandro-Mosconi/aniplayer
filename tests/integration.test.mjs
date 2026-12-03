@@ -74,7 +74,7 @@ test('Original intro analyzer architecture and storage keys migrated',()=>{
  const pre=file('src/app/core/intro-prefetch.service.ts');const api=file('src/app/core/intro.service.ts');
  for(const token of ['SpectralFrames','2048','24','Range','multiRange','MAX_BYTES','MAX_SECONDS','AudioDecoder','inferRepeated','matchTemplate','consensus','temporalContrast'])assert.ok(a.includes(token),token);
  for(const key of ['introDetections','introPrepared','introFingerprints'])assert.ok(d.includes(key),key);
- assert.ok(pre.includes("'introPrefetch'"));assert.ok(pre.includes('readVideoDuration'));assert.ok(pre.includes('120000'));assert.ok(pre.includes('this.playback.state().opened'));
+ assert.ok(pre.includes("'introPrefetch'"));assert.ok(pre.includes('readVideoDuration'));assert.ok(pre.includes('120000'));
  for(const key of ['introCorrections','aniskipAvailability','types%5B%5D=op','episodeLength'])assert.ok(api.includes(key),key);
 });
 test('Player uses verified audio, manual correction and AniSkip fallback',()=>{
