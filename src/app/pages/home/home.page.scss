@@ -1,5 +1,7 @@
 /* La pagina riusa le classi grafiche dell'originale, definite in styles.scss. */
 .explored-tile{width:210px;flex:none}.explored-tile p{font-size:18px;margin-top:10px}
+.recent-episode-card{width:210px;flex:none}.recent-detail-button{width:100%;min-height:42px;padding:8px 12px;font-size:16px;background:#1a263b;border-color:#53627f}
+@media(max-width:760px){:host-context(.mobile-layout) .recent-episode-card{width:145px}:host-context(.mobile-layout) .recent-detail-button{min-height:38px;font-size:14px;padding:7px 10px}}
 .hero{min-height:430px;padding:42px 55px;margin-bottom:32px}
 .hero h1{font-size:clamp(38px,4vw,56px)}
 .hero .hero-meta{margin:14px 0}

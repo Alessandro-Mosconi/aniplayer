@@ -1,6 +1,6 @@
 {
   "id": "org.aniplayer.tv",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "vendor": "AniPlayer contributors",
   "type": "web",
   "main": "index.html",

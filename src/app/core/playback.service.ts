@@ -13,6 +13,7 @@ import {readVideoDuration} from './mp4-duration';
 import {audioPosition} from './audio-position';
 import {SkipAlignment} from './skip-alignment';
 import {NextSeason} from './next-season.service';
+import {findHistory} from './resume-episode';
 const initial:PlaybackState={playing:false,position:0,duration:0,opened:false,buffering:false,title:'',episode:0,error:''};
 interface SkipUndo {detail:Detail;episode:Episode;position:number;playing:boolean;url:string;versions:Detail[];generation:number;expires:number;}
 @Injectable({providedIn:'root'})
@@ -69,7 +70,7 @@ export class PlaybackService {
    void this.seasonResolver(detail,episode).then(season=>{if(this.generation===id&&this.detail===detail&&this.episode===episode&&this.state().opened)this.nextSeason.set(season);}).catch(()=>{});
   }
   try{const url=options.url||await this.data.source(detail.anime,episode);if(this.generation!==id)return;this.source=url;this.audioSources.set([{label:'AnimeWorld · MP4',url}]);
-   const saved=this.local.history()[String(detail.anime.id)];const resume=options.position??(this.local.settings()['historyEnabled']!==false&&this.local.settings()['resume']!==false&&saved&&String(saved.episode.number)===String(episode.number)&&!saved.completed?saved.position:0);
+   const saved=findHistory(detail.anime,this.local.history());const resume=options.position??(this.local.settings()['historyEnabled']!==false&&this.local.settings()['resume']!==false&&saved&&String(saved.episode.number)===String(episode.number)&&!saved.completed?saved.position:0);
    await this.prepareWithConnectionRetry(url,resume,id,!!options.paused,options.position!==undefined);if(this.generation!==id)return;
    this.timer=setInterval(()=>this.save(),10000);
   }catch(e){if(id===this.generation)this.fail(e);}

@@ -8,5 +8,6 @@ export class NavigationService {
  readonly route=signal<RouteState>({name:'home'});private stack:RouteState[]=[];
  open(name:RouteName,params:Omit<RouteState,'name'>={},push=true){if(push)this.stack.push(this.route());this.route.set({name,...params});}
  back(){if(this.stack.length)this.route.set(this.stack.pop()!);else this.route.set({name:'home'});}
+ home(){this.stack=[];this.route.set({name:'home'});}
  replace(name:RouteName,params:Omit<RouteState,'name'>={}){this.open(name,params,false);}
 }

@@ -4,7 +4,7 @@ import {CatalogService} from './catalog.service';
 import {AnimeWorldService} from './animeworld.service';
 import {StorageService} from './storage.service';
 import {PlaybackService} from './playback.service';
-import {NavigationService,RouteState,isBaseRoute} from './navigation.service';
+import {NavigationService,RouteState} from './navigation.service';
 import {RemoteService} from './remote.service';
 import {MalService} from './mal.service';
 import {LibraryService} from './library.service';
@@ -61,11 +61,11 @@ export class AppFacadeService {
  back(){
   if(this.playback.state().opened){this.playback.handleKey(new KeyboardEvent('keydown',{key:'Back'}));return;}
   if(this.exitPrompt()){this.cancelExit();return;}
-  if(isBaseRoute(this.nav.route().name)){
+  if(this.nav.route().name==='home'){
    this.exitFocus=document.activeElement as HTMLElement;this.exitPrompt.set(true);
    setTimeout(()=>this.remote.focus(document.querySelector<HTMLElement>('[data-exit-cancel]')));return;
   }
-  this.nav.back();
+  this.nav.home();
  }
  cancelExit(){this.exitPrompt.set(false);setTimeout(()=>{if(this.exitFocus?.isConnected)this.remote.focus(this.exitFocus);else this.remote.first(document.getElementById('view')||undefined);});}
  confirmExit(){

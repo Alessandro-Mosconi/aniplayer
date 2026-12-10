@@ -116,6 +116,14 @@ export class RemoteService {
     const all=this.focusables();if(!all.length)return;
     const active=document.activeElement instanceof HTMLElement?document.activeElement:null;
     if(!active||!all.includes(active)){this.focus(all[0]);return;}
+    // Keep the two actions of a recent episode together, regardless of card geometry.
+    const recentCard=active.closest('.recent-episode-card');
+    if(recentCard&&(dir==='down'||dir==='up')){
+      const cover=recentCard.querySelector<HTMLElement>('.anime-card');
+      const details=recentCard.querySelector<HTMLElement>('.recent-detail-button');
+      const target=dir==='down'&&active===cover?details:dir==='up'&&active===details?cover:null;
+      if(target&&all.includes(target)){this.verticalX=null;this.focus(target);return;}
+    }
     // Vertical navigation stays in the page instead of unexpectedly jumping to the sidebar.
     const content=document.getElementById('view');
     const row=active.closest('[data-focus-row],.card-row');

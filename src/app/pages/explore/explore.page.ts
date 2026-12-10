@@ -66,7 +66,7 @@ export class ExplorePage extends PageBase implements OnInit,OnDestroy {
   if(event.repeat&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(key))return true;
   if(key==='ArrowLeft'){void this.react('dislike');return true;}if(key==='ArrowRight'){void this.react('like');return true;}if(key==='ArrowUp'){this.favorite();return true;}if(key==='ArrowDown'){void this.skip();return true;}if(key==='Enter'&&this.current()){this.openAnime(this.current()!);return true;}return false;
  });void this.next();}
- exploreBack(){this.nav.back();}
+ exploreBack(){this.nav.home();}
 
  ngOnDestroy(){this.cancelSwipe();this.destroyed=true;this.remote.setExploreHandler(null);}
  async next(){

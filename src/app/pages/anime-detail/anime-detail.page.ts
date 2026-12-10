@@ -1,16 +1,17 @@
 import {DetailCharacters,fetchDetailCharacters} from '../../core/anilist-avatars';
 import {ProfileAvatarDirective} from '../../components/profile-avatar.directive';
-import {Component,inject,signal,effect,untracked,OnDestroy} from '@angular/core';
+import {Component,inject,signal,effect,computed,untracked,OnDestroy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {PageBase} from '../../core/page-base';
 import {Anime,Detail,Episode,cleanError} from '../../core/models';
 import {AnimeCardComponent} from '../../components/anime-card.component';
 import {ExplorationService} from '../../core/exploration.service';
+import {findHistory,resumeEpisode as selectResumeEpisode} from '../../core/resume-episode';
 @Component({selector:'app-anime-detail-page',standalone:true,imports:[CommonModule,AnimeCardComponent,ProfileAvatarDirective],templateUrl:'./anime-detail.page.html',styleUrl:'./anime-detail.page.scss'})
 export class AnimeDetailPage extends PageBase implements OnDestroy {
   readonly exploration=inject(ExplorationService);
   readonly adjacent=signal<{previous:Anime|null;next:Anime|null}>({previous:null,next:null});private adjacentRequest=0;private destroyed=false;
-  constructor(){super();effect(()=>{const detail=this.details(),request=++this.adjacentRequest;untracked(()=>this.closeCharacterAvatars(false));this.historyStatus.set('');this.adjacent.set({previous:null,next:null});if(detail)void this.vm.nextSeasonService.adjacent(detail).then(result=>{if(!this.destroyed&&request===this.adjacentRequest)this.adjacent.set(result);}).catch(()=>{});});}
+  constructor(){super();effect(()=>{const detail=this.details(),request=++this.adjacentRequest;untracked(()=>{this.closeCharacterAvatars(false);if(detail){const episode=this.resumeEpisode(detail),index=episode?detail.episodes.indexOf(episode):-1;if(index>=0)this.episodePage.set(Math.floor(index/24));}});this.historyStatus.set('');this.adjacent.set({previous:null,next:null});if(detail)void this.vm.nextSeasonService.adjacent(detail).then(result=>{if(!this.destroyed&&request===this.adjacentRequest)this.adjacent.set(result);}).catch(()=>{});});}
   ngOnDestroy(){this.closeCharacterAvatars(false);this.destroyed=true;this.adjacentRequest++;}
   readonly characterDialog=signal(false);readonly characterLoading=signal(false);readonly characterError=signal('');readonly characterData=signal<DetailCharacters|null>(null);readonly characterStatus=signal('');private characterRequest:AbortController|null=null;
   openCharacterAvatars(){this.characterData.set(null);this.characterError.set('');this.characterStatus.set('');this.characterDialog.set(true);setTimeout(()=>this.remote.focus(document.querySelector<HTMLElement>('[data-character-close]')));void this.loadCharacterAvatars();}
@@ -40,8 +41,9 @@ export class AnimeDetailPage extends PageBase implements OnDestroy {
   }
   audioOptions(){const found=new Map<number,Detail>();for(const value of this.audioMatches()){if(value.episodes.length&&value.anime.awSlug)found.set(Number(value.anime.dub),value);}return [...found.values()].sort((a,b)=>Number(a.anime.dub)-Number(b.anime.dub));}
   episodes(){return this.details()?.episodes.slice(this.episodePage()*24,this.episodePage()*24+24)||[];}
-  resumeEpisode(detail:Detail){const h=this.storage.history()[String(detail.anime.id)];return h&&!h.completed&&h.position>0&&h.duration>5&&h.position<h.duration-5&&this.storage.settings()['historyEnabled']!==false&&this.storage.settings()['resume']!==false?detail.episodes.find(e=>String(e.number)===String(h.episode.number)&&e.public!==0)||null:null;}
-  async playResume(){const detail=this.details();if(!detail)return;const h=this.storage.history()[String(detail.anime.id)];const ep=this.storage.settings()['historyEnabled']!==false&&h&&!h.completed?detail.episodes.find(e=>String(e.number)===String(h.episode.number)&&e.public!==0):null;await this.play(ep||detail.episodes[0]);}
+  readonly resumeSelection=computed(()=>{const detail=this.details();return detail?this.resumeEpisode(detail):null;});
+  resumeEpisode(detail:Detail){if(this.storage.settings()['historyEnabled']===false)return null;const history=this.storage.history();if(!findHistory(detail.anime,history)&&!detail.episodes.some(ep=>this.lib.isSeen(detail.anime,ep)))return null;return selectResumeEpisode(detail,history,ep=>this.lib.isSeen(detail.anime,ep));}
+  async playResume(){const detail=this.details();if(!detail)return;const ep=this.resumeEpisode(detail)||detail.episodes.find(item=>item.public!==0);if(ep)await this.play(ep);}
   async play(episode:Episode){const detail=this.details();if(!detail?.anime.awSlug){this.error.set('Non è disponibile una sorgente AnimeWorld verificata.');return;}
     this.remote.remember();await this.playback.open(detail,episode,{versions:this.audioOptions()});setTimeout(()=>this.remote.focus(document.querySelector<HTMLElement>('[data-focus="player-skip-segment"]')||document.getElementById('p-close')||undefined),120);
   }

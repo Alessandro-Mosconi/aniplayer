@@ -71,6 +71,13 @@ function remoteFixture(){
  remote.focusables=()=>items;
  return {remote,document,Element,Input,TextArea,setItems:value=>items=value};
 }
+test('Recent episode remote navigation moves down to its own details and back up',()=>{
+ const {remote,document,Element,setItems}=remoteFixture(),cover=new Element(0,100,210,330),details=new Element(0,500,210,42),nextStrip=new Element(0,460,210,30);
+ const card={querySelector:selector=>selector==='.anime-card'?cover:selector==='.recent-detail-button'?details:null};
+ for(const button of [cover,details]){const original=button.closest.bind(button);button.closest=selector=>selector==='.recent-episode-card'?card:original(selector);}
+ setItems([cover,details,nextStrip]);cover.focus();remote.move('down');assert.equal(document.activeElement,details);
+ remote.move('up');assert.equal(document.activeElement,cover);
+});
 test('Up returns from filters to the wide search field',()=>{
  const {remote,document,Input,Element,setItems}=remoteFixture();
  const search=new Input(0,0,1100),submit=new Element(1120,0),filter=new Element(0,110);
@@ -230,6 +237,10 @@ test('AnimeUnity new episode updates and detail use API when HTML cannot be read
  service.request=async path=>{if(path.startsWith('/api/home/'))return JSON.stringify({last_page:2,data:[{id:101,language:'ita',is_hidden:false,episode:{number:'2',anime:row}},{id:102,language:'jpn',is_hidden:true,episode:{number:'2',anime:row}}]});if(path.startsWith('/anime/'))throw Error('CORS');if(path.startsWith('/api/anime/'))return JSON.stringify({total:2,episodes:[{id:1,number:'1',videos:[{language:'jpn'},{language:'ita'}]},{id:2,number:'2',videos:[{language:'jpn'}]}]});throw Error(path);};
  const recent=await service.recentPage(2);assert.equal(recent.lastPage,2);assert.equal(recent.records.length,1);assert.equal(recent.records[0].id,'12-dub');assert.equal(recent.records[0].lastEpisode,'2');assert.equal(recent.records[0].lastEpisodeDate,undefined);
  const details=await service.detail(recent.records[0]);assert.equal(details.anime.unityId,12);assert.equal(details.episodes[0].public,1);assert.equal(details.episodes[1].public,0);
+});
+test('AnimeUnity separates the planned episode total and series status from available dubbed episodes',()=>{
+ const {unityAnime}=load('src/app/core/unity-modern.ts');const anime=unityAnime({id:42,slug:'test',title:'Test',total_episodes:12,default_status:'ongoing',variants:[{language:'ita',status:'completed',episodes_count:8}]},'ita');
+ assert.equal(anime.status,'In Corso');assert.equal(anime.totalEpisodes,12);assert.equal(anime.episodes_count,8);
 });
 test('AnimeUnity verifies and saves a redirected modern domain and keeps using its API',async()=>{
  const memory=new Map(),calls=[];const store={read:(key,fallback)=>memory.get(key)??fallback,write:(key,value)=>{memory.set(key,value);return true;}};
@@ -658,9 +669,13 @@ test('Release metadata outage keeps catalog records and does not persist a false
  const {ReleaseDatesService}=load('src/app/core/release-dates.service.ts',{AbortController,fetch:async()=>{throw Error('offline');}});let cache={};const service=new ReleaseDatesService({read:()=>cache,write:(k,v)=>{cache=v;return true;}});const result=await service.enrich([{id:1,mal_id:10,date:'2026'}]);assert.equal(result.length,1);assert.equal(result[0].releaseDate,undefined);assert.equal(Object.keys(cache).length,0);
 });
 
-test('Exit confirmation applies to every base route while nested pages keep their Back navigation',()=>{
- const {isBaseRoute,NavigationService}=load('src/app/core/navigation.service.ts');for(const route of ['home','catalog','explore','my-anime','favorites','history','settings'])assert.equal(isBaseRoute(route),true);for(const route of ['detail','related','mal','diagnostics'])assert.equal(isBaseRoute(route),false);
- const nav=new NavigationService();nav.open('catalog');nav.open('detail',{anime:{id:1}});nav.back();assert.equal(nav.route().name,'catalog');
+test('Back returns every screen to Home, and Home asks to exit',()=>{
+ const {NavigationService}=load('src/app/core/navigation.service.ts');const nav=new NavigationService();
+ const source=readFileSync('src/app/core/app-facade.service.ts','utf8');const method=source.slice(source.indexOf(' back(){'),source.indexOf(' cancelExit(){'));
+ const js=ts.transpileModule('class Fixture {'+method+'}\nexports.Fixture=Fixture;', {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const context={exports:{},document:{activeElement:null,querySelector:()=>null},setTimeout:()=>0};vm.runInNewContext(js,context);
+ const fixture=new context.exports.Fixture();let prompt=false;fixture.nav=nav;fixture.playback={state:()=>({opened:false})};fixture.exitPrompt=Object.assign(()=>prompt,{set:value=>prompt=value});fixture.remote={focus(){}};
+ for(const name of ['catalog','explore','my-anime','favorites','history','settings','detail','related','mal','diagnostics']){nav.open(name);fixture.back();assert.equal(nav.route().name,'home');assert.equal(prompt,false);}
+ fixture.back();assert.equal(prompt,true);nav.back();assert.equal(nav.route().name,'home');
 });
 test('Confirmed TV exit calls the current Tizen application only',()=>{
  let exits=0;const {TizenService}=load('src/app/core/tizen.service.ts',{window:{tizen:{},addEventListener(){}},navigator:{onLine:true},tizen:{application:{getCurrentApplication:()=>({exit(){exits++;}})}}});assert.equal(new TizenService().exitApp(),true);assert.equal(exits,1);
@@ -758,11 +773,21 @@ test('paused history does not persist watch coverage while keeping completion an
  assert.equal(writes.some(([key])=>key==='watchCoverage'),false);assert.equal(saved.length,1);assert.equal(saved[0][4],true);assert.equal(queued,1);
 });
 
-test('Detail offers resume only for a saved unfinished episode with a position',()=>{
- const source=readFileSync('src/app/pages/anime-detail/anime-detail.page.ts','utf8');const method=source.slice(source.indexOf('  resumeEpisode('),source.indexOf('  async playResume('));
- const js=ts.transpileModule('class Fixture {'+method+'}\nexports.Fixture=Fixture;', {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const context={exports:{}};vm.runInNewContext(js,context);
- const fixture=new context.exports.Fixture(),episode={id:2,number:'2',public:1},detail={anime:{id:1},episodes:[episode]};let history={1:{episode,position:40,duration:100,completed:false}},settings={};fixture.storage={history:()=>history,settings:()=>settings};
- assert.equal(fixture.resumeEpisode(detail),episode);history[1].completed=true;assert.equal(fixture.resumeEpisode(detail),null);history[1].completed=false;history[1].position=0;assert.equal(fixture.resumeEpisode(detail),null);history[1].position=98;assert.equal(fixture.resumeEpisode(detail),null);history[1].position=40;settings.resume=false;assert.equal(fixture.resumeEpisode(detail),null);settings.resume=true;settings.historyEnabled=false;assert.equal(fixture.resumeEpisode(detail),null);
+test('Resume finds history across matching identifiers and chooses the next available unseen episode',()=>{
+ const {findHistory,resumeEpisode}=load('src/app/core/resume-episode.ts');
+ const anime={id:'aw:series',mal_id:12,dub:0},episodes=[{id:'one',number:'1'},{id:'two',number:'2'},{id:'three',number:'3',public:0},{id:'four',number:'4'}],detail={anime,episodes};
+ const history={'catalog-id':{anime:{id:'catalog-id',mal_id:12,dub:0},episode:episodes[1],position:40,duration:100,completed:false,updated:1}};
+ assert.equal(findHistory(anime,history),history['catalog-id']);assert.equal(resumeEpisode(detail,history,()=>false),episodes[1]);
+ history['catalog-id'].completed=true;assert.equal(resumeEpisode(detail,history,ep=>Number(ep.number)<=2),episodes[3]);
+ assert.equal(resumeEpisode(detail,history,()=>true),null);
+ assert.equal(findHistory({...anime,dub:1},history),undefined);
+});
+test('Recent episode playback selects the exact public episode in the requested audio edition',()=>{
+ const {selectRecentEpisode}=load('src/app/core/recent-episode.ts');
+ const sub={anime:{id:1,dub:0},episodes:[{id:'s9',number:'9'},{id:'s10',number:'10'}]},dub={anime:{id:1,dub:1},episodes:[{id:'d9',number:'9'},{id:'d10',number:'10',public:0}]};
+ assert.equal(selectRecentEpisode({id:1,dub:0,lastEpisode:'10'},[dub,sub]).episode.id,'s10');
+ assert.equal(selectRecentEpisode({id:1,dub:1,lastEpisode:'10'},[dub,sub]),null);
+ assert.equal(selectRecentEpisode({id:1,dub:1,lastEpisode:'9'},[sub]),null);
 });
 
 test('AniSkip ending accepts compatible unambiguous ED only and shares the opening request',async()=>{
@@ -1226,16 +1251,16 @@ test('Ascending score and popularity reverse the complete catalog across page bo
  }
 });
 
-test('Explore Back returns to the previous screen regardless of origin',()=>{
+test('Explore Back returns to Home regardless of origin',()=>{
  const source=readFileSync('src/app/pages/explore/explore.page.ts','utf8');
  const method=source.slice(source.indexOf(' exploreBack(){'),source.indexOf(' ngOnDestroy(){'));
  const js=ts.transpileModule('class Fixture {'+method+'}\nexports.Fixture=Fixture;', {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const context={exports:{}};vm.runInNewContext(js,context);
  const fixture=new context.exports.Fixture();let origin='catalog',menu=false,action='';
- Object.assign(fixture,{nav:{route:()=>({exploreOrigin:origin}),back:()=>action='catalog'},exploreMenuOpen:()=>menu,closeExploreMenu:()=>action='close',focusMenu:()=>action='menu'});
- fixture.exploreBack();assert.equal(action,'catalog');
- origin=undefined;fixture.exploreBack();assert.equal(action,'catalog');
- menu=true;fixture.exploreBack();assert.equal(action,'catalog');
+ Object.assign(fixture,{nav:{route:()=>({exploreOrigin:origin}),home:()=>action='home'},exploreMenuOpen:()=>menu,closeExploreMenu:()=>action='close',focusMenu:()=>action='menu'});
+ fixture.exploreBack();assert.equal(action,'home');
+ origin=undefined;fixture.exploreBack();assert.equal(action,'home');
+ menu=true;fixture.exploreBack();assert.equal(action,'home');
 });
 
 
