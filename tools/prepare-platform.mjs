@@ -17,6 +17,7 @@ export async function preparePlatform(target,{build=true,projectRoot=root}={}){
  const stage=resolve(projectRoot,'dist','platforms',target),safe=resolve(projectRoot,'dist','platforms')+sep;
  if(!stage.startsWith(safe))throw Error('Staging fuori dalla directory prevista');
  await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});await cp(browser,stage,{recursive:true});
+ if(target==='web')await writeFile(join(stage,'index.html'),html.replace('width=1920,initial-scale=1','width=device-width,initial-scale=1'));
  if(html.includes('$WEBAPIS'))throw Error('SDK Samsung statico nella build multipiattaforma');
  if(target==='webos'){
   const info=JSON.parse(await readFile(join(projectRoot,'platforms','webos','appinfo.json'),'utf8'));

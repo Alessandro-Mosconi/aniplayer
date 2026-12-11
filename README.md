@@ -52,6 +52,8 @@ Per Fire OS basato su Android API 26 o superiore, usa lo stesso APK Android e in
 
 ## Prova su PC o telefono
 
+Apri la [versione web di AniPlayer](https://alessandro-mosconi.github.io/aniplayer/) su PC, telefono o browser di una Smart TV. È un sito statico: il proxy usato durante lo sviluppo e il relay Node.js non sono disponibili su GitHub Pages. AnimeUnity, AnimeWorld, i video e MyAnimeList possono essere bloccati dalle rispettive politiche CORS, da verifiche del provider, da HTTPS o dalle capacità del browser; catalogo, ricerca, riproduzione e collegamento o importazione MAL non sono quindi garantiti. I profili e i preferiti sono locali al browser e non si sincronizzano automaticamente tra dispositivi. Al refresh l'app torna alla Home. La compatibilità varia anche a seconda del browser della TV.
+
 Installa una versione di Node.js compatibile con `package.json`, apri un terminale nella cartella del progetto ed esegui:
 
 ```bash
@@ -94,7 +96,7 @@ Per il collegamento tramite telefono e PC, avvia `npm run mal:relay` sul PC e se
 
 Guide: [installazione, backup e risoluzione problemi](docs/GUIDA.md) · [piattaforme](docs/MULTIPLATFORM.md) · [login MAL](docs/MAL_LOGIN.md) · [algoritmo dei salti e metadati](docs/ALGORITMO_SALTI.md) · [riconoscimento audio](docs/INTRO_AUDIO.md) · [aggiornare gli screenshot](docs/screenshots/README.md).
 
-Il repository webOS viene pubblicato su GitHub Pages dal workflow `Pubblica repository webOS`. Nelle impostazioni del repository, configura Pages con sorgente **GitHub Actions**, quindi avvia il workflow manualmente per la prima pubblicazione. Prima di pubblicare ogni release stabile `vX.Y.Z`, allega l'IPK `org.aniplayer.tv_X.Y.Z_all.ipk` alla bozza: il workflow calcola il suo SHA-256 e collega il download della release. Se manca il pacchetto, la pubblicazione fallisce lasciando online la versione precedente; dopo averlo aggiunto, riesegui il workflow manualmente. Le prerelease non vengono offerte.
+Il workflow `Pubblica AniPlayer e repository webOS` pubblica insieme sito e repository webOS a ogni push su `main`, alla pubblicazione di una release e su avvio manuale. Nelle impostazioni del repository, configura Pages con sorgente **GitHub Actions**. Prima di pubblicare una release stabile `vX.Y.Z`, allega l'IPK `org.aniplayer.tv_X.Y.Z_all.ipk`: il workflow calcola il suo SHA-256. Se la release o l'IPK non sono disponibili, il sito viene comunque pubblicato e il workflow prova a conservare il repository webOS precedente; se non è recuperabile, `repo.json` contiene una lista vuota. Riesegui il workflow dopo aver ripristinato la release. Le prerelease non vengono offerte. Per preparare localmente la build statica usa `npm run web:prepare`: il risultato si trova in `dist/platforms/web`.
 
 ## Crediti e utilizzo
 

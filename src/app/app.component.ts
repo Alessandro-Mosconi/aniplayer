@@ -23,6 +23,8 @@ import {ExplorePage} from './pages/explore/explore.page';
 @Component({selector:'app-root',standalone:true,imports:[ProfileAvatarDirective,ProfilesComponent,PlayerComponent,LoadingSkeletonComponent,HomePage,CatalogPage,AnimeDetailPage,RelatedPage,FavoritesPage,HistoryPage,SettingsPage,MalPage,DiagnosticsPage,MyAnimePage,ExplorePage],templateUrl:'./app.component.html'})
 export class AppComponent {
   readonly appVersion=version;
+  readonly staticWeb=location.hostname.toLowerCase()==='alessandro-mosconi.github.io' && location.pathname.startsWith('/aniplayer/');
+  readonly webNotice=signal(true);
   readonly profilesOpen=signal(false);
   readonly avatarUrl=avatarUrl;
   closeProfiles(){this.profilesOpen.set(false);setTimeout(()=>document.querySelector<HTMLElement>('[data-profile-open]')?.focus());}

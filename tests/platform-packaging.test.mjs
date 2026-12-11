@@ -8,6 +8,17 @@ test('webOS manifest lets the system foreground the app on relaunch',async()=>{
  const info=JSON.parse(await readFile(new URL('../platforms/webos/appinfo.json',import.meta.url),'utf8'));
  assert.equal(info.handlesRelaunch,false);
 });
+test('web preparation uses a responsive viewport without changing the original build',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'aniplayer-platform-test-'));
+ try{
+  const browser=join(dir,'dist/aniplayer/browser');await mkdir(browser,{recursive:true});
+  const html='<base href="./"><meta name="viewport" content="width=1920,initial-scale=1">';
+  await writeFile(join(browser,'index.html'),html);
+  const stage=await preparePlatform('web',{build:false,projectRoot:dir});
+  assert.match(await readFile(join(stage,'index.html'),'utf8'),/width=device-width,initial-scale=1/);
+  assert.equal(await readFile(join(browser,'index.html'),'utf8'),html);
+ }finally{if(!resolve(dir).startsWith(resolve(tmpdir()))||!dir.includes('aniplayer-platform-test-'))throw Error('Test cleanup path invalid');await rm(dir,{recursive:true,force:true});}
+});
 test('webOS preparation copies the built app and keeps remote Back under application control',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'aniplayer-platform-test-'));
  try{
