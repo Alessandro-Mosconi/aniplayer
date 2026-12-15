@@ -1,0 +1,14 @@
+// AniPlayer adapter for Doom FM-1 / SMK (GPL-3.0-only).
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false}),status=document.getElementById('status');
+const worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
+let ready=false,started=false,context,node,holdTimer;const held=new Map();
+function send(action,down){if(ready)worker.postMessage({type:'key',action,down});}
+function release(){clearTimeout(holdTimer);for(const actions of held.values())for(const action of actions)send(action,false);held.clear();if(ready)worker.postMessage({type:'release'});}
+async function audio(){try{if(!context){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;context=new Audio({sampleRate:44100});await context.audioWorklet.addModule('./sound.js');node=new AudioWorkletNode(context,'doom-sound',{numberOfOutputs:1,outputChannelCount:[2]});node.connect(context.destination);}await context.resume();}catch(e){console.warn('Audio non disponibile',e);}}
+function start(){if(!ready||started)return;started=true;worker.postMessage({type:'run',value:true});audio();status.textContent='';}
+worker.onmessage=({data})=>{if(data.type==='ready'){ready=true;status.textContent='Premi OK per iniziare';canvas.focus();}else if(data.type==='frame'){ctx.putImageData(new ImageData(new Uint8ClampedArray(data.pixels.buffer),240,240),0,0);}else if(data.type==='audio'&&node&&context?.state==='running'){node.port.postMessage(data.audio,[data.audio.buffer]);}else if(data.type==='error'){status.textContent='Impossibile avviare il gioco: '+data.message+(data.details?' · '+data.details:'');console.error('Doom:',data.message,data.details);}};
+worker.onerror=()=>{status.textContent='Impossibile caricare il gioco su questo dispositivo.';};
+const map={ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:3,' ':4,Spacebar:4,f:5,F:5,MediaPlayPause:5,MediaPlay:5};
+window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Backspace'||e.keyCode===10009||e.keyCode===461){e.preventDefault();release();parent.postMessage({type:'aniplayer-close-doom'},'*');return;}const ok=e.key==='Enter'||e.keyCode===13;const action=map[e.key];if(!ok&&action===undefined)return;e.preventDefault();e.stopPropagation();if(e.repeat||held.has(e.key)||!ready)return;start();const actions=ok?[4,7]:[action];held.set(e.key,actions);for(const a of actions)send(a,true);if(ok)holdTimer=setTimeout(()=>{if(held.has(e.key)){send(5,true);held.get(e.key).push(5);}},600);},true);
+window.addEventListener('keyup',e=>{const actions=held.get(e.key);if(!actions)return;e.preventDefault();clearTimeout(holdTimer);for(const a of actions)send(a,false);held.delete(e.key);},true);
+window.addEventListener('blur',release);window.addEventListener('pagehide',()=>{release();worker.terminate();context?.close();});

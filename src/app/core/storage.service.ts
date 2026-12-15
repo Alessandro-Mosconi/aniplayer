@@ -44,7 +44,7 @@ export class StorageService {
  readonly history=signal<Record<string,SavedProgress>>(this.read('history',{}));
  readonly hiddenFromContinue=signal<Record<string,boolean>>(this.read('hiddenFromContinue',{}));
  readonly seen=signal<Record<string,number>>(this.read('seen',{}));
- readonly settings=signal<Record<string,any>>({...{autonext:true,engine:'auto',resume:true,historyEnabled:true,introDetection:true,introPrefetch:true,exploreEnabled:false},...this.read('settings',{})});
+ readonly settings=signal<Record<string,any>>({...{autonext:true,engine:'auto',resume:true,historyEnabled:true,introDetection:true,introPrefetch:true,exploreEnabled:false,easterEggsEnabled:true},...this.read('settings',{})});
  readonly watchEvents=signal<Record<string,{at:number;malId:number|null;number:string;animeId:string|number}>>(this.read('watchEvents',{}));
  readonly watchCoverage=signal<Record<string,any>>(this.read('watchCoverage',{}));
  readonly seenResets=signal<Record<string,{from:number;to:number|null;at:number}[]>>(this.read('seenResets',{})||{});

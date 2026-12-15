@@ -1,4 +1,5 @@
 <section class="page-heading"><p class="eyebrow">ESPLORA</p><h1>Catalogo anime</h1></section>
+@if(doomOpen()){<div class="doom-overlay"><iframe data-doom-frame title="Freedoom" src="assets/doom-lite/index.html"></iframe><button type="button" class="doom-close" (click)="closeDoom()">Chiudi gioco</button></div>}
 <div class="search-line" data-focus-row><input data-tv-input readonly #search class="search-input" type="search" aria-label="Cerca un anime" placeholder="Cerca un anime…" [ngModel]="searchText()" (ngModelChange)="searchText.set($event)" (keydown.enter)="refreshCatalog()" data-focus="catalog-search" /><button class="primary" data-focus="catalog-submit" (click)="refreshCatalog()">Cerca</button><button data-tv-click data-focus="filter-recent-episodes" class="recent-episodes-toggle" [attr.aria-pressed]="filters().order==='episode_desc'" (click)="toggleRecentEpisodes()"><span aria-hidden="true">▶</span> Ultimi episodi</button></div>
 
 <div class="catalog-filter-heading"><h2>Filtri</h2></div><div class="filter-bar" data-focus-row>
@@ -26,6 +27,7 @@
 @if(!loading()){<div class="catalog-grid">@for(a of cards();track a.id){<app-anime-card [anime]="a" (select)="openAnime($event)" />}</div>}
 @if(!loading() && !error() && !cards().length && !catalogHasMore()){<p class="empty">Nessun anime trovato. Modifica la ricerca o azzera i filtri.</p>}
 @if(!loading()){<div class="pager"><button [disabled]="loading() || page()===0" (click)="catalogPage(page()-1)">← Precedenti</button><span>Pagina {{page()+1}}</span><button [disabled]="loading() || !catalogHasMore()" (click)="catalogPage(page()+1)">{{!catalogTotalExact() && cards().length<30?'Continua ricerca':'Successivi →'}}</button><button (click)="remote.focus(search)">Torna alla ricerca</button></div>}
+
 
 
 

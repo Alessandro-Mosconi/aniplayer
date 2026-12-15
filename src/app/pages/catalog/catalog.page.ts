@@ -1,6 +1,6 @@
 import {LoadingDotsComponent} from '../../components/loading-dots.component';
 import {LoadingSkeletonComponent} from '../../components/loading-skeleton.component';
-﻿import {Component,signal} from '@angular/core';
+﻿import {Component,signal,HostListener} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {PageBase} from '../../core/page-base';
 import {CatalogFilters} from '../../core/models';
@@ -8,6 +8,9 @@ import {AnimeCardComponent} from '../../components/anime-card.component';
 import {FormsModule} from '@angular/forms';
 @Component({selector:'app-catalog-page',standalone:true,imports:[LoadingDotsComponent,LoadingSkeletonComponent,CommonModule,AnimeCardComponent,FormsModule],templateUrl:'./catalog.page.html',styleUrl:'./catalog.page.scss'})
 export class CatalogPage extends PageBase {
+  readonly doomOpen=signal(false);
+  @HostListener('window:message',['$event']) onDoomMessage(event:MessageEvent){const frame=document.querySelector<HTMLIFrameElement>('[data-doom-frame]');if(event.source===frame?.contentWindow&&event.data?.type==='aniplayer-close-doom')this.closeDoom();}
+  closeDoom(){this.doomOpen.set(false);setTimeout(()=>this.remote.focus(document.querySelector<HTMLElement>('[data-focus="catalog-search"]')));}
   readonly expanded=signal<string|null>(null);
   readonly filterIcons:Record<string,string>={watch:'◉',explored:'◈',dubbed:'♫',type:'▣',status:'◷',minScore:'★',genres:'▦'};
   readonly orderIcons:Record<string,string>={default:'☰',random:'⤨',episode_desc:'▶',release_desc:'▣','Lista A-Z':'Aa','Popolarità':'♥',Valutazione:'★'};
@@ -32,7 +35,7 @@ export class CatalogPage extends PageBase {
   clearGenres(){this.filters.update(f=>({...f,genres:[],excludedGenres:[]}));}
   toggleRecentEpisodes(){const order=this.filters().order;if(order==='episode_desc'){this.setFilter('order',this.vm.catalogPreviousOrder||false);}else{this.vm.catalogPreviousOrder=order||false;this.setFilter('order','episode_desc');}this.refreshCatalog();}
   toggleGenre(id:number){const state=this.genreState(id),advanced=this.storage.settings()['excludeGenresEnabled']===true;this.filters.update(f=>({...f,genres:state==='neutral'?[...this.selectedGenres(),id]:this.selectedGenres().filter(x=>x!==id),excludedGenres:state==='include'&&advanced?[...this.excludedGenres().filter(x=>x!==id),id]:this.excludedGenres().filter(x=>x!==id)}));}
-  refreshCatalog(){if(this.filters().order==='random')this.filters.update(x=>({...x,randomSeed:Math.floor(Math.random()*4294967296)}));this.expanded.set(null);this.page.set(0);this.vm.catalogFocusHint='results';this.nav.replace('catalog');}
+  refreshCatalog(){if(this.searchText().trim().toLowerCase()==='doom'&&this.storage.settings()['easterEggsEnabled']!==false){this.doomOpen.set(true);setTimeout(()=>document.querySelector<HTMLIFrameElement>('[data-doom-frame]')?.focus());return;}if(this.filters().order==='random')this.filters.update(x=>({...x,randomSeed:Math.floor(Math.random()*4294967296)}));this.expanded.set(null);this.page.set(0);this.vm.catalogFocusHint='results';this.nav.replace('catalog');}
   openExplore(){this.nav.open('explore',{exploreOrigin:'catalog',filters:{...this.filters(),title:this.searchText()||''}});}
   setFilter(key:keyof CatalogFilters,value:unknown){this.filters.update(x=>({...x,[key]:value}));}
   resetFilters(){this.vm.catalogPreviousOrder=false;this.filters.set({});this.searchText.set('');this.refreshCatalog();}

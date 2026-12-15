@@ -1,0 +1,4 @@
+Doom FM-1 / SMK browser engine, by Chance Roth and contributors.
+Source: https://github.com/ChanceTheMaker/doom-fm1-smk
+License: GPL-3.0-only (see LICENSE). The local AniPlayer adapter is play.js.
+Freedoom and Miniwad artwork notices and additional third-party licenses are included alongside this file.
