@@ -30,7 +30,7 @@ La versione di riferimento richiede **Tizen 9.0 o superiore**. Servono un PC Win
 2. Compila il pacchetto WGT con il tuo profilo e installalo sulla TV. Per la prima installazione segui la [guida Samsung passo per passo](docs/GUIDA.md#samsung-tizen).
 3. Per gli aggiornamenti usa lo stesso certificato e conserva i dati con il backup. [Aggiornamento e ripristino](docs/GUIDA.md#aggiornamento-con-conservazione-dei-dati).
 
-Per la TV già configurata in questo progetto, `npm run dist` installa il pacchetto disponibile, eseguendo prima il backup. Per ricompilarlo prima dell’invio usa `npm run dist -- -Build`. Lo script usa come valori predefiniti l’IP `192.168.1.103` e il profilo `SamsungS90F`; per altre TV consulta la guida.
+Per la TV già configurata in questo progetto, `npm run dist` installa il pacchetto disponibile, eseguendo prima il backup. Per ricompilarlo prima dell’invio usa `npm run dist -- -Build`. Lo script usa come valori predefiniti l’IP `192.168.1.83` e il profilo `SamsungS90F`; se l'IP della TV cambia, usa `npm run dist -- -TvIp IP_DELLA_TV`. Per altre TV consulta la guida.
 
 ### LG · webOS
 

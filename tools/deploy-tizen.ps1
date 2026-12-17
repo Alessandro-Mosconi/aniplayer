@@ -6,9 +6,12 @@ $sdb=Join-Path $toolRoot 'sdb.exe';$tz=Join-Path $toolRoot 'tizen-core/tz.exe'
 if(!(Test-Path $sdb) -or !(Test-Path $tz)){throw 'Tizen SDK e SDB non trovati.'}
 $device="${TvIp}:${Port}"
 $package=Join-Path $root 'Release/AnimePlayer.wgt'
-if($Build -or !(Test-Path $package)){& (Join-Path $PSScriptRoot 'build-tizen.ps1');if($LASTEXITCODE -ne 0){throw 'Build fallita'}}
 & $sdb connect $device | Out-Host
-& $sdb devices | Out-Host
+$devices=@(& $sdb devices)
+$devices | Out-Host
+$connected=$devices | Where-Object { $_ -match ('^\s*' + [regex]::Escape($device) + '\s+device(?:\s|$)') }
+if(!$connected){throw "TV non raggiungibile tramite SDB su $device. Verifica che la TV sia accesa, Developer Mode attiva e PC e TV sulla stessa rete; controlla l'IP della TV e riprova con npm run dist -- -TvIp IP_DELLA_TV. Backup e installazione non sono stati avviati."}
+if($Build -or !(Test-Path $package)){& (Join-Path $PSScriptRoot 'build-tizen.ps1');if($LASTEXITCODE -ne 0){throw 'Build fallita'}}
 # Stop the existing app: a live debug session can make the backup debug command time out.
 & $sdb -s $device shell 0 kill tOIM55JMUl | Out-Host
 if(!$SkipBackup){

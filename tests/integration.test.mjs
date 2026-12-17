@@ -43,6 +43,13 @@ test('TV stylesheet is never deferred behind CSP-blocked onload event',()=>{
  assert.match(file('tizen/config.xml'),/style-src 'self' 'unsafe-inline'/);
  assert.doesNotMatch(file('tizen/config.xml'),/script-src[^;]*'unsafe-inline'/);
 });
+test('Samsung CSP permits the local Doom iframe and WebAssembly without allowing remote frames or inline scripts',()=>{
+ const config=file('tizen/config.xml');const csp=config.match(/<tizen:content-security-policy>([^<]+)<\/tizen:content-security-policy>/)?.[1];assert.ok(csp);
+ const directives=Object.fromEntries(csp.split(';').map(value=>value.trim().split(/\s+/)).filter(parts=>parts.length>1).map(([name,...sources])=>[name,sources]));
+ assert.ok(directives['frame-src'].includes('file:'));assert.ok(!directives['frame-src'].includes('https:'));assert.ok(directives['worker-src'].includes('file:'));
+ assert.ok(directives['script-src'].includes("'wasm-unsafe-eval'"));assert.ok(!directives['script-src'].includes("'unsafe-inline'"));assert.ok(!directives['script-src'].includes("'unsafe-eval'"));assert.ok(directives['connect-src'].includes('file:'));
+ for(const path of ['src/assets/doom-lite/index.html','src/assets/doom-lite/play.js','src/assets/doom-lite/worker.js','src/assets/doom-lite/doom-engine.wasm'])assert.ok(existsSync(join(root,path)),path);
+});
 
 test('Deploy closes app before backup, to avoid competing debugger sessions',()=>{
  const ps=file('tools/deploy-tizen.ps1');
