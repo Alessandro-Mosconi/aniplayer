@@ -6,6 +6,8 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -55,6 +57,29 @@ jobs:
               echo '{"packages":[]}' > site/repo.json
             fi
           fi
+      - name: Firma il repository Tizen se configurato
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TIZEN_REPOSITORY_KEY: ${{ secrets.TIZEN_REPOSITORY_KEY }}
+          GITHUB_PAGES_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          if [ -z "$TIZEN_REPOSITORY_KEY" ]; then
+            if curl -fsSL "$GITHUB_PAGES_BASE_URL/tizen/repository.json.signed" -o /dev/null; then
+              echo '::error::Il repository Tizen è già pubblicato ma manca la chiave di firma; interrompo la pubblicazione per non rimuoverlo.'
+              exit 1
+            fi
+            echo 'Repository Tizen non configurato: secret TIZEN_REPOSITORY_KEY assente.'
+            exit 0
+          fi
+          set -euo pipefail
+          key_file="$(mktemp)"
+          trap 'rm -f "$key_file"' EXIT
+          printf '%s' "$TIZEN_REPOSITORY_KEY" > "$key_file"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > tizen-release.json
+          tag="$(node -p "require('./tizen-release.json').tag_name")"
+          gh release download "$tag" --pattern 'AnimePlayer.wgt' --dir tizen-package
+          python3 tools/tizen-package-info.py tizen-package/AnimePlayer.wgt > tizen-package-info.json
+          node tools/tizen-repository.mjs tizen-release.json "$key_file" site/tizen "$GITHUB_PAGES_BASE_URL" tizen-package-info.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
